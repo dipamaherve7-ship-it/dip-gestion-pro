@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIP GESTION PRO</title>
+<style>
+:root{--or:#E8590C;--or2:#FFF1E8;--bl:#2E9BD6;--bl2:#E6F4FC;--bg:#fff;--tx:#1d2733;--mu:#667383;--ln:#e3e8ee;--rd:#D92D20;--sf:#f5f7f9}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--tx:#eef2f6;--mu:#97a3b0;--ln:#2a323b;--sf:#1c2229;--or2:#3a2316;--bl2:#15303f;--bl:#5cb8ea;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom,0)}
+header{background:var(--or);color:#fff;padding:calc(12px + env(safe-area-inset-top,0)) 16px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header small{opacity:.9;display:block;font-size:12px}.sp{flex:1}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--or);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.sec{background:var(--bl2);color:var(--bl)}.btn.ghost{background:transparent;border:1px solid var(--ln);color:var(--tx)}.btn.sm{padding:5px 10px;font-size:13px}
+header .btn{background:rgba(255,255,255,.2)}
+nav{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--ln);overflow-x:auto}
+nav button{background:none;border:0;padding:8px 12px;border-radius:8px;font-weight:600;color:var(--mu);white-space:nowrap}
+nav button.on{background:var(--or2);color:var(--or)}
+main{max-width:980px;margin:0 auto;padding:16px}h2{margin:0 0 12px;font-size:20px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.bar input,.f input,.f select{border:1px solid var(--ln);background:var(--bg);border-radius:8px;padding:9px 10px;min-width:0}.bar input{flex:1;min-width:160px}
+.card{border:1px solid var(--ln);border-radius:10px;padding:12px;margin-bottom:10px}
+.card h3{margin:0;font-size:16px}.row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tag{display:inline-block;background:var(--bl2);color:var(--bl);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600}.tag.or{background:var(--or2);color:var(--or)}.tag.rd{background:#fde8e6;color:var(--rd)}
+.pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin-top:8px}.pr div{background:var(--sf);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--mu)}.pr b{display:block;color:var(--tx);font-size:14px}
+.mu{color:var(--mu);font-size:13px}.err{color:var(--rd);font-size:13px;min-height:18px}
+dialog{border:0;border-radius:12px;padding:16px;width:min(520px,94vw);background:var(--bg);color:var(--tx);max-height:90vh}dialog::backdrop{background:rgba(0,0,0,.45)}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f label{font-size:12px;color:var(--mu);display:grid;gap:3px}.f .w{grid-column:1/-1}
+.login{max-width:380px;margin:8vh auto;padding:16px}.login .f{grid-template-columns:1fr}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--ln);padding:6px;text-align:left}.sc{overflow-x:auto}
+</style></head><body>
+<div id="app"></div><dialog id="dlg"></dialog>
+<script>
+const U="https://szefgyxoglvwaccuxbdf.supabase.co",K="sb_publishable_N5A5_0270Ri2i5veir3Rzw_qOJjLJZ0",TZ="Africa/Ouagadougou";
+const ROLES={admin:"Administrateur / PDG",gestionnaire:"Gestionnaire",vendeur:"Vendeur",comptable:"Comptable"},CATS=["Poissons","Volailles et autres"],UN=["kg","carton","pièce"];
+let S={ses:null,me:null,tab:"produits",q:"",prods:[],shops:[],log:[],msg:""};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const F=n=>new Intl.NumberFormat("fr-FR").format(Math.round(n))+" FCFA",D=t=>new Date(t).toLocaleString("fr-FR",{timeZone:TZ,dateStyle:"short",timeStyle:"short"});
+const role=()=>S.me.role,canEdit=()=>["admin","gestionnaire"].includes(role()),seeBuy=()=>["admin","gestionnaire","comptable"].includes(role());
+function saveSes(){try{S.ses?localStorage.setItem("dgp_ses",JSON.stringify(S.ses)):localStorage.removeItem("dgp_ses")}catch(e){}}
+function setSes(d){S.ses={access_token:d.access_token,refresh_token:d.refresh_token,exp:Date.now()+d.expires_in*1000,uid:d.user.id};saveSes()}
+async function fresh(){if(S.ses&&S.ses.exp-Date.now()<60000){const r=await fetch(U+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:S.ses.refresh_token})});if(!r.ok){S.ses=null;saveSes();throw new Error("Session expirée, reconnecte-toi.")}setSes(await r.json())}}
+async function api(path,o={}){await fresh();const h={apikey:K,"Content-Type":"application/json",...(o.h||{})};if(S.ses)h.Authorization="Bearer "+S.ses.access_token;
+ let r;try{r=await fetch(U+path,{method:o.m||"GET",headers:h,body:o.b?JSON.stringify(o.b):undefined})}catch(e){throw new Error("Pas de connexion Internet.")}
+ const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((d&&(d.message||d.msg||d.error_description))||"Erreur "+r.status);return d}
+const audit=(action,detail)=>api("/rest/v1/audit_log",{m:"POST",b:{action,detail}}).catch(()=>{});
+async function login(){const e=document.getElementById("em").value.trim(),p=document.getElementById("pw").value,er=document.getElementById("er");er.textContent="Connexion…";
+ try{const r=await fetch(U+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify({email:e,password:p})});const d=await r.json();if(!r.ok)throw new Error(r.status==400?"E-mail ou mot de passe incorrect.":(d.msg||d.message||"Erreur de connexion"));setSes(d);await start()}catch(x){er.textContent=x.message}}
+async function start(){try{const m=await api("/rest/v1/profiles?id=eq."+S.ses.uid+"&select=*,shops(nom)");if(!m||!m.length){S.ses=null;saveSes();view();return alert("Aucun profil n’est lié à ce compte. Demande au PDG de l’ajouter.")}
+ S.me=m[0];S.tab="produits";await audit("Connexion",S.me.login||S.me.nom);await load();view()}catch(x){alert(x.message);S.ses=null;saveSes();view()}}
+async function load(){S.msg="";const[p,s]=await Promise.all([api("/rest/v1/products?actif=eq.true&order=nom"),api("/rest/v1/shops?order=nom")]);
+ let pr=[];try{pr=seeBuy()?await api("/rest/v1/product_prices?order=created_at.desc"):await api("/rest/v1/prix_vente_courant")}catch(e){S.msg="Prix indisponibles : "+e.message}
+ p.forEach(x=>{x.prix=pr.filter(y=>y.product_id==x.id)});S.prods=p;S.shops=s;
+ if(["admin","comptable"].includes(role()))try{S.log=await api("/rest/v1/audit_log?order=created_at.desc&limit=100")}catch(e){}}
+function out(){S={ses:null,me:null,tab:"produits",q:"",prods:[],shops:[],log:[],msg:""};saveSes();view()}
+function view(){const A=document.getElementById("app");
+ if(!S.me){A.innerHTML=`<div class="login"><h2 style="color:var(--or)">DIP GESTION PRO</h2><p class="mu">DIP MULTI SERVICES – option poissonnerie</p><div class="f"><label>E-mail<input id="em" type="email" autocapitalize="none" autocomplete="username"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()"></label><button class="btn" onclick="login()">Se connecter</button><div class="err" id="er"></div></div></div>`;return}
+ const T=[["produits","Produits"],["boutiques","Boutiques"]];if(["admin","comptable"].includes(role()))T.push(["journal","Journal"]);
+ A.innerHTML=`<header><div><b>DIP GESTION PRO</b><small>${esc(S.me.nom)} · ${ROLES[role()]}${S.me.shops?" · "+esc(S.me.shops.nom):""}</small></div><span class="sp"></span><button class="btn sm" onclick="out()">Quitter</button></header><nav>${T.map(t=>`<button class="${S.tab==t[0]?"on":""}" onclick="S.tab='${t[0]}';view()">${t[1]}</button>`).join("")}</nav><main>${S.msg?`<p class="err">${esc(S.msg)}</p>`:""}${{produits:vProd,boutiques:vShops,journal:vLog}[S.tab]()}</main>`}
+const cur=p=>p.prix[0];
+function vProd(){const L=S.prods.filter(p=>p.nom.toLowerCase().includes(S.q.toLowerCase()));
+ return `<h2>Catalogue des produits</h2><div class="bar"><input placeholder="Rechercher" value="${esc(S.q)}" oninput="S.q=this.value;view();document.querySelector('.bar input').focus()">${canEdit()?`<button class="btn" onclick="eProd()">Ajouter</button>`:""}</div>`+
+ (!S.prods.length&&role()=="admin"?`<div class="card"><b>Le catalogue est vide.</b><p class="mu">Crée les 15 produits de départ (chinchard, carpe, thon, poulet…). Les prix sont à 0 : tu les renseignes ensuite un par un.</p><button class="btn" onclick="seedProd()">Créer le catalogue de départ</button></div>`:"")+
+ L.map(p=>{const c=cur(p),vide=c&&c.achat==0&&c.detail==0;return `<div class="card"><div class="row"><div><h3>${esc(p.nom)}</h3><span class="tag or">${esc(p.categorie)}</span> <span class="mu">${p.unite} · ${p.poids_carton} kg/carton · alerte ≤ ${p.seuil}</span></div><div>${canEdit()?`<button class="btn sm sec" onclick="eProd('${p.id}')">Modifier</button> `:""}${seeBuy()?`<button class="btn sm ghost" onclick="hist('${p.id}')">Prix</button>`:""}</div></div>${c?`<div class="pr">${seeBuy()?`<div>Achat<b>${F(c.achat)}</b></div>`:""}<div>Gros<b>${F(c.gros)}</b></div><div>Revendeur<b>${F(c.revendeur)}</b></div><div>Détail<b>${F(c.detail)}</b></div></div>${vide?`<span class="tag rd">Prix à renseigner</span>`:""}`:`<span class="tag rd">Aucun prix</span>`}<div class="mu" style="margin-top:6px">Fournisseur : ${esc(p.fournisseur||"-")}</div></div>`}).join("")}
+const BASE=[["Chinchard gros",0,20],["Chinchard petit",0,20],["Chinchard moyen",0,20],["Chinchard XG",0,20],["Carpe",0,20],["Maquereau",0,20],["Thon salé",0,20],["Thon non salé",0,20],["Palomie",0,20],["Gambas",0,10],["Crabes",0,10],["Poulet local",1,10],["Poulet importé",1,10],["Cuisses de poulet",1,10],["Gésiers",1,10]];
+async function seedProd(){if(!confirm("Créer les 15 produits de départ ?"))return;try{const r=await api("/rest/v1/products",{m:"POST",h:{Prefer:"return=representation"},b:BASE.map(x=>({nom:x[0],categorie:CATS[x[1]],unite:"carton",poids_carton:x[2],seuil:5}))});
+ await api("/rest/v1/product_prices",{m:"POST",b:r.map(p=>({product_id:p.id,achat:0,gros:0,revendeur:0,detail:0}))});await audit("Catalogue de départ","15 produits créés");await load();view()}catch(e){alert(e.message)}}
+function eProd(i){const p=i?S.prods.find(x=>x.id==i):{nom:"",categorie:CATS[0],unite:"carton",poids_carton:20,seuil:5,fournisseur:"",prix:[]},c=cur(p)||{achat:0,gros:0,revendeur:0,detail:0},o=(a,s)=>a.map(x=>`<option ${x==s?"selected":""}>${x}</option>`).join("");
+ dlg(`<h2>${i?"Modifier":"Nouveau"} produit</h2><div class="f"><label class="w">Nom<input id="n" value="${esc(p.nom)}"></label><label>Catégorie<select id="c">${o(CATS,p.categorie)}</select></label><label>Unité de vente<select id="u">${o(UN,p.unite)}</select></label><label>Poids du carton (kg)<input id="w" type="number" min="0" value="${p.poids_carton}"></label><label>Seuil d’alerte<input id="s" type="number" min="0" value="${p.seuil}"></label><label class="w">Fournisseur<input id="fo" value="${esc(p.fournisseur||"")}"></label><label>Prix d’achat<input id="a" type="number" min="0" value="${c.achat}"></label><label>Prix de gros<input id="g" type="number" min="0" value="${c.gros}"></label><label>Prix revendeur<input id="r" type="number" min="0" value="${c.revendeur}"></label><label>Prix détail<input id="d" type="number" min="0" value="${c.detail}"></label></div><div class="err" id="er"></div><div class="bar" style="margin-top:12px"><button class="btn" onclick="sProd('${i||""}')">Enregistrer</button><button class="btn ghost" onclick="dlg0.close()">Annuler</button></div>`)}
+async function sProd(i){const v=k=>document.getElementById(k).value,n=k=>Math.max(0,+v(k)||0),nom=v("n").trim(),er=document.getElementById("er");if(!nom)return er.textContent="Le nom est obligatoire.";
+ const f={nom,categorie:v("c"),unite:v("u"),poids_carton:n("w"),seuil:n("s"),fournisseur:v("fo").trim()},np={achat:n("a"),gros:n("g"),revendeur:n("r"),detail:n("d")};
+ if(np.gros<np.achat||np.detail<np.gros){if(!confirm("Les prix ne suivent pas l’ordre achat < gros < détail. Enregistrer quand même ?"))return}
+ try{let id=i,old=i&&cur(S.prods.find(x=>x.id==i));if(i)await api("/rest/v1/products?id=eq."+i,{m:"PATCH",b:f});else{const r=await api("/rest/v1/products",{m:"POST",h:{Prefer:"return=representation"},b:f});id=r[0].id;await audit("Création produit",nom)}
+ if(!old||["achat","gros","revendeur","detail"].some(k=>+old[k]!=np[k])){await api("/rest/v1/product_prices",{m:"POST",b:{product_id:id,...np}});if(old)await audit("Modification de prix",`${nom} : détail ${old.detail} → ${np.detail}, gros ${old.gros} → ${np.gros}`)}
+ dlg0.close();await load();view()}catch(e){er.textContent=e.message}}
+function hist(i){const p=S.prods.find(x=>x.id==i);dlg(`<h2>Historique des prix — ${esc(p.nom)}</h2><div class="sc"><table><tr><th>Date</th><th>Achat</th><th>Gros</th><th>Rev.</th><th>Détail</th></tr>${p.prix.map(x=>`<tr><td>${D(x.created_at)}</td><td>${x.achat}</td><td>${x.gros}</td><td>${x.revendeur}</td><td>${x.detail}</td></tr>`).join("")}</table></div><p class="mu">Les anciens prix sont conservés : les ventes passées ne changent jamais.</p><button class="btn ghost" onclick="dlg0.close()">Fermer</button>`)}
+function vShops(){return `<h2>Boutiques</h2>${role()=="admin"?`<div class="bar"><button class="btn" onclick="eShop()">Ajouter une boutique</button></div>`:""}`+S.shops.map(s=>`<div class="card row"><div><h3>${esc(s.nom)}</h3><span class="mu">${esc(s.ville||"")}</span></div><span class="tag ${s.actif?"":"rd"}">${s.actif?"Active":"Fermée"}</span></div>`).join("")}
+function eShop(){dlg(`<h2>Nouvelle boutique</h2><div class="f"><label>Nom<input id="n" placeholder="Boutique 04"></label><label>Ville<input id="v"></label></div><div class="err" id="er"></div><div class="bar" style="margin-top:12px"><button class="btn" onclick="sShop()">Créer</button><button class="btn ghost" onclick="dlg0.close()">Annuler</button></div>`)}
+async function sShop(){const n=document.getElementById("n").value.trim(),er=document.getElementById("er");if(!n)return er.textContent="Le nom est obligatoire.";try{await api("/rest/v1/shops",{m:"POST",b:{nom:n,ville:document.getElementById("v").value.trim()}});await audit("Création boutique",n);dlg0.close();await load();view()}catch(e){er.textContent=/duplicate|unique/i.test(e.message)?"Cette boutique existe déjà.":e.message}}
+function vLog(){return `<h2>Journal des opérations</h2><div class="card sc"><table><tr><th>Date</th><th>Action</th><th>Détail</th></tr>${S.log.map(l=>`<tr><td>${D(l.created_at)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join("")||`<tr><td colspan="3" class="mu">Aucune opération.</td></tr>`}</table></div>`}
+const dlg0=document.getElementById("dlg");function dlg(h){dlg0.innerHTML=h;dlg0.showModal()}
+(async()=>{try{const s=JSON.parse(localStorage.getItem("dgp_ses")||"null");if(s){S.ses=s;await start();return}}catch(e){}view()})();
+</script></body></html>
